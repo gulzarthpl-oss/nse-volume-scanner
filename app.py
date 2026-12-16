@@ -65,7 +65,6 @@ if st.button("🚀 स्कैन शुरू करें (Run Scanner)"):
                     pct_change >= 6.5 and 
                     vol_sma_50 >= 25000 and 
                     daily_volume > 50000):
-                    
                     tv_url = f"https://tradingview.com:{sym}"
                     results.append({
                         "Symbol": sym,
