@@ -208,4 +208,25 @@ if st.button("🚀 स्कैन शुरू करें (Run Scanner)"):
         # ---- Excel डाउनलोड (Symbol पर लिंक) ----
         output = io.BytesIO()
         display_df = result_df.drop(columns=["TradingView"])
-        sheet_name = "Volume Scan" if mode == "आज का Volume Spike" else
+        sheet_name = "Volume Scan" if mode == "आज का Volume Spike" else "Spike Consolidation"
+        with pd.ExcelWriter(output, engine="openpyxl") as writer:
+            display_df.to_excel(writer, index=False, sheet_name=sheet_name)
+            ws = writer.sheets[sheet_name]
+            for idx, row in result_df.iterrows():
+                cell = ws.cell(row=idx + 2, column=1)
+                cell.hyperlink = row["TradingView"]
+                cell.style = "Hyperlink"
+            for col in ws.columns:
+                max_len = max(len(str(cell.value or "")) for cell in col)
+                ws.column_dimensions[col[0].column_letter].width = max_len + 4
+
+        today_str = datetime.now().strftime("%Y-%m-%d_%H-%M")
+        prefix = "Volume_Scan" if mode == "आज का Volume Spike" else "Spike_Consolidation"
+        st.download_button(
+            label="📥 Excel फाइल डाउनलोड करें",
+            data=output.getvalue(),
+            file_name=f"Ankur_{prefix}_{today_str}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+    else:
+        st.warning("इन शर्तों को पूरा करने वाला कोई स्टॉक नहीं मिला।")
