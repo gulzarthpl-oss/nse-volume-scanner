@@ -4,11 +4,12 @@ import yfinance as yf
 import io
 import os
 from datetime import datetime
+from urllib.parse import quote
 
 st.set_page_config(page_title="NSE Volume Scanner", layout="wide")
 st.title("📈 NSE Cash Segment (EQ) Volume Scanner")
 
-# ---------------- Sidebar: स्कैनर चुनें + पैरामीटर ----------------
+# ---------------- स्कैनर चुनें + पैरामीटर ----------------
 mode = st.radio(
     "स्कैनर चुनें",
     ["आज का Volume Spike", "Volume Spike के बाद Consolidation"],
@@ -169,7 +170,8 @@ if st.button("🚀 स्कैन शुरू करें (Run Scanner)"):
                     res = check_spike_consolidation(df, sym)
 
                 if res:
-                    res["TradingView"] = f"https://www.tradingview.com/chart/?symbol=NSE%3A{sym}"
+                    # & जैसे अक्षरों (M&M) के लिए सुरक्षित URL
+                    res["TradingView"] = f"https://www.tradingview.com/chart/?symbol=NSE%3A{quote(sym, safe='')}"
                     results.append(res)
             except Exception:
                 continue
@@ -184,33 +186,26 @@ if st.button("🚀 स्कैन शुरू करें (Run Scanner)"):
                      .reset_index(drop=True))
         st.success(f"स्कैन पूरा हुआ! कुल {len(result_df)} स्टॉक्स मिले:")
 
+        # ---- Symbol के नाम पर ही TradingView लिंक ----
+        # URL के अंत में &name=<असली नाम> जोड़ा है ताकि टेबल में सही नाम (M&M भी) दिखे
+        show_df = result_df.copy()
+        show_df["Symbol"] = show_df.apply(
+            lambda r: f"{r['TradingView']}&name={r['Symbol']}", axis=1
+        )
+        show_df = show_df.drop(columns=["TradingView"])
+
         st.dataframe(
-            result_df,
-            column_config={"TradingView": st.column_config.LinkColumn("Chart Link")},
+            show_df,
+            column_config={
+                "Symbol": st.column_config.LinkColumn(
+                    "Symbol",
+                    display_text=r"&name=(.*)$"
+                )
+            },
             use_container_width=True
         )
 
+        # ---- Excel डाउनलोड (Symbol पर लिंक) ----
         output = io.BytesIO()
         display_df = result_df.drop(columns=["TradingView"])
-        sheet_name = "Volume Scan" if mode == "आज का Volume Spike" else "Spike Consolidation"
-        with pd.ExcelWriter(output, engine="openpyxl") as writer:
-            display_df.to_excel(writer, index=False, sheet_name=sheet_name)
-            ws = writer.sheets[sheet_name]
-            for idx, row in result_df.iterrows():
-                cell = ws.cell(row=idx + 2, column=1)
-                cell.hyperlink = row["TradingView"]
-                cell.style = "Hyperlink"
-            for col in ws.columns:
-                max_len = max(len(str(cell.value or "")) for cell in col)
-                ws.column_dimensions[col[0].column_letter].width = max_len + 4
-
-        today_str = datetime.now().strftime("%Y-%m-%d_%H-%M")
-        prefix = "Volume_Scan" if mode == "आज का Volume Spike" else "Spike_Consolidation"
-        st.download_button(
-            label="📥 Excel फाइल डाउनलोड करें",
-            data=output.getvalue(),
-            file_name=f"Ankur_{prefix}_{today_str}.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        )
-    else:
-        st.warning("इन शर्तों को पूरा करने वाला कोई स्टॉक नहीं मिला।")
+        sheet_name = "Volume Scan" if mode == "आज का Volume Spike" else
