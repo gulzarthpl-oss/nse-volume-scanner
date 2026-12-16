@@ -65,7 +65,7 @@ if st.button("🚀 स्कैन शुरू करें (Run Scanner)"):
                     pct_change >= 6.5 and 
                     vol_sma_50 >= 25000 and 
                     daily_volume > 50000):
-                    tv_url = f"https://tradingview.com:{sym}"
+                    tv_url = f"https://www.tradingview.com/chart/?symbol=NSE%3A{sym}"
                     results.append({
                         "Symbol": sym,
                         "Close Price": round(daily_close, 2),
