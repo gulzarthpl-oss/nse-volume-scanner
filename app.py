@@ -1,9 +1,8 @@
 import streamlit as st
 import pandas as pd
 import yfinance as yf
-import requests
 import io
-import time
+import os
 from datetime import datetime
 
 st.set_page_config(page_title="NSE Volume Scanner", layout="wide")
@@ -13,34 +12,18 @@ if st.button("🚀 स्कैन शुरू करें (Run Scanner)"):
     status_text = st.empty()
     status_text.info("NSE के सभी Cash Segment (EQ) स्टॉक्स की लिस्ट लोड हो रही है...")
 
-    session = requests.Session()
-    headers = {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.5',
-        'Referer': 'https://nseindia.com'
-    }
-
     symbols = []
     try:
-        session.get("https://nseindia.com", headers=headers, timeout=10)
-        time.sleep(1)
-        url = "https://nseindia.com"
-        response = session.get(url, headers=headers, timeout=15)
-        response.raise_for_status()
-        nse_df = pd.read_csv(io.StringIO(response.text))
-        nse_df.columns = nse_df.columns.str.strip()
-        symbols = nse_df[nse_df['SERIES'] == 'EQ']['SYMBOL'].dropna().unique().tolist()
-    except Exception:
-        try:
-            backup_url = "https://niftyindices.com"
-            resp = requests.get(backup_url, headers=headers, timeout=15)
-            nse_df = pd.read_csv(io.StringIO(resp.text))
+        if os.path.exists("EQUITY_L.csv"):
+            nse_df = pd.read_csv("EQUITY_L.csv")
             nse_df.columns = nse_df.columns.str.strip()
-            symbols = nse_df['Symbol'].dropna().unique().tolist()
-        except Exception as e2:
-            st.error(f"लिस्ट डाउनलोड करने में समस्या आई: {e2}")
+            symbols = nse_df[nse_df['SERIES'] == 'EQ']['SYMBOL'].dropna().unique().tolist()
+        else:
+            st.error("रिपॉजिटरी में EQUITY_L.csv फाइल नहीं मिली।")
             st.stop()
+    except Exception as e:
+        st.error(f"लिस्ट पढ़ने में समस्या आई: {e}")
+        st.stop()
 
     status_text.info(f"कुल {len(symbols)} NSE स्टॉक्स मिले। स्कैन शुरू हो रहा है...")
     progress_bar = st.progress(0)
